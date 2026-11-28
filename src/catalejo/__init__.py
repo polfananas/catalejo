@@ -2,6 +2,7 @@
 
 __version__ = "0.1.3"
 
+from catalejo.dataframe import to_frame
 from catalejo.documents import document_text
 from catalejo.errors import (
     CNMVParseError,
@@ -23,4 +24,5 @@ __all__ = [
     "document_text",
     "filings",
     "securities",
+    "to_frame",
 ]
