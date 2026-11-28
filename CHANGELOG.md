@@ -2,6 +2,8 @@
 
 ## 0.1.1 (unreleased)
 
+- `catalejo.to_frame()`: optional pandas DataFrame conversion for filings and securities.
+
 - `catalejo` command line: `filings`, `securities`, `text` and `mcp`, with table, CSV or JSON output. Also runs as `python -m catalejo`, or without installing via `uvx catalejo`.
 - The MCP server can be started with `catalejo mcp` (the `catalejo-mcp` command still works).
 - `server.json` for the official MCP registry (`io.github.polfananas/catalejo`).

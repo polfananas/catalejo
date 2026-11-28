@@ -47,7 +47,7 @@ uvx catalejo filings --days 3 --kind IP
 from datetime import date
 import catalejo
 
-catalejo.filings(days=3)  # everything from the last 3 days, IP + OIR
+catalejo.filings(days=3)                          # everything from the last 3 days, IP + OIR
 catalejo.filings(days=30, kind="IP", issuer="cellnex")
 
 # Full history for one company. Filtering by NIF (Spanish tax id) is done
@@ -61,7 +61,7 @@ Each `Filing` has `kind`, `registered_at` (timezone-aware, Madrid), `issuer`, `i
 
 ```python
 f = catalejo.filings(days=10, kind="IP", issuer="A64907306")[0]
-print(catalejo.document_text(f))  # needs catalejo[pdf]
+print(catalejo.document_text(f))     # needs catalejo[pdf]
 ```
 
 **The securities (ISINs) of an issuer**, shares and bonds:
