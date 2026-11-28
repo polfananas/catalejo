@@ -14,8 +14,6 @@ Think of it as a small **SEC EDGAR for Spain**.
 
 ![catalejo in a terminal: the latest price-sensitive announcements, 176 BBVA filings since 2020, the whole BBVA–Sabadell takeover bid in order, and its outcome read from the CNMV's own PDF. All live data.](https://raw.githubusercontent.com/polfananas/catalejo/main/docs/demo.gif)
 
-<!-- TODO: second GIF, Claude Desktop using the MCP server -->
-
 ```python
 >>> import catalejo
 >>> for f in catalejo.filings(days=7, kind="IP"):

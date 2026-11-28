@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 (2026-11-28)
+
+- `catalejo.to_frame()`: turn filings or securities into a pandas DataFrame, keeping the timezone of `registered_at`. Install with `pip install "catalejo[pandas]"`. Thanks to @8Ashwinee for the first outside contribution (#6).
+
 ## 0.1.3 (2026-11-15)
 
 - A page with no results is only trusted when the CNMV says "no data". Anything else (a changed layout, an error page served as HTTP 200) now raises `CNMVParseError` instead of silently returning an empty list. Same for `securities()`.
@@ -17,8 +21,6 @@
 - A weekly check against the real CNMV website now runs in CI and opens an issue if the CNMV pages change.
 
 ## 0.1.1 (2026-11-12)
-
-- `catalejo.to_frame()`: optional pandas DataFrame conversion for filings and securities.
 
 - `catalejo` command line: `filings`, `securities`, `text` and `mcp`, with table, CSV or JSON output. Also runs as `python -m catalejo`, or without installing via `uvx catalejo`.
 - The MCP server can be started with `catalejo mcp` (the `catalejo-mcp` command still works).
