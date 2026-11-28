@@ -1,6 +1,6 @@
 """catalejo: Spanish CNMV public data, made usable."""
 
-__version__ = "0.1.3"
+__version__ = "0.2.0"
 
 from catalejo.dataframe import to_frame
 from catalejo.documents import document_text
