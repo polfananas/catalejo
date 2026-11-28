@@ -1,4 +1,4 @@
-﻿"""catalejo: Spanish CNMV public data, made usable."""
+"""catalejo: Spanish CNMV public data, made usable."""
 
 __version__ = "0.1.3"
 
