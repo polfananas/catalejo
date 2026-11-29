@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use catalejo in your research, please cite it as below."
+type: software
+title: "catalejo: Spain's CNMV public data as clean data"
+abstract: >-
+  A Python library, command line tool and MCP server for the public registers
+  of Spain's securities regulator (CNMV): price-sensitive (IP) and other
+  regulatory (OIR) announcements since 2020, the ISINs registered under each
+  issuer and the text of filed documents.
+authors:
+  - family-names: "Fañanás"
+    given-names: "Pol"
+repository-code: "https://github.com/polfananas/catalejo"
+url: "https://pypi.org/project/catalejo/"
+license: MIT
+version: 0.2.0
+date-released: "2026-11-28"
+keywords:
+  - cnmv
+  - spain
+  - financial data
+  - corporate disclosures
+  - regulatory filings
+  - mcp

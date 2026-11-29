@@ -15,3 +15,10 @@ def test_server_json_matches_package_version() -> None:
 
     assert server["version"] == catalejo.__version__
     assert {p["version"] for p in server["packages"]} == {catalejo.__version__}
+
+
+def test_citation_matches_package_version() -> None:
+    # GitHub's "Cite this repository" reads CITATION.cff, so it moves with releases too.
+    citation = (Path(__file__).parents[1] / "CITATION.cff").read_text(encoding="utf-8")
+
+    assert f"\nversion: {catalejo.__version__}\n" in citation
