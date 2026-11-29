@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `CITATION.cff`, so GitHub shows a "Cite this repository" button.
+- CI: `actions/checkout` and `actions/setup-python` v6 (Node 24).
+
 ## 0.2.0 (2026-11-28)
 
 - `catalejo.to_frame()`: turn filings or securities into a pandas DataFrame, keeping the timezone of `registered_at`. Install with `pip install "catalejo[pandas]"`. Thanks to @8Ashwinee for the first outside contribution (#6).
