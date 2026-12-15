@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `catalejo.short_positions()`: net short positions in Spanish shares (0.5% of the capital or more), open today or every change since 2010, from the CNMV's daily file. Filter by ISIN, LEI, company or holder name and position date. Duplicate rows, lower-case ISINs and padded dates in the file are cleaned up. Also as `catalejo shorts` in the CLI, a `short_positions` MCP tool and in `to_frame()`. New dependency: `xlrd`, to read the CNMV's `.xls` (#4).
 - `CITATION.cff`, so GitHub shows a "Cite this repository" button.
 - CI: `actions/checkout` and `actions/setup-python` v6 (Node 24).
 

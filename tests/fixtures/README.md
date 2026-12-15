@@ -18,3 +18,11 @@ site header, menus, scripts or ASP.NET viewstate), and the result list keeps
 | `isin_hbx_foreign.html` | `/portal/ancv/isin.aspx?nif=N0289673F` (captured 2026-11-11) |
 
 Note: `page` in the URL is zero-based (`page=7` is "Página 8 de 8").
+
+## Short positions
+
+`short_positions.xls` is a trimmed copy of the CNMV's
+`/DocPortal/Posiciones-Cortas/NetShortPositions.xls` of 14 Dec 2026 (1.6 MB), built by
+`make_short_positions_xls.py`: ACCIONA and ROVI rows, plus a few rows whose ISIN is in
+lower case. Cells are copied as they are, so it keeps the file's quirks (padded text,
+dates as text, repeated rows).

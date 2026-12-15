@@ -1,4 +1,4 @@
-"""MCP server exposing CNMV filings to AI agents."""
+"""MCP server exposing CNMV filings and short positions to AI agents."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
 import catalejo
+from catalejo import shorts
 
 mcp = FastMCP("catalejo")
 # FastMCP has no `version` argument: without this, clients see the version of the
@@ -94,6 +95,56 @@ def issuer_filings(
     `returned` how many are in `filings`.
     """
     return _search(limit, days=days, kind=kind, issuer=issuer, since=since, until=until)
+
+
+@mcp.tool()
+def short_positions(
+    issuer: str | None = None,
+    holder: str | None = None,
+    history: bool = False,
+    since: date | None = None,
+    until: date | None = None,
+    limit: Annotated[
+        int, Field(ge=1, le=500, description="Max positions returned, newest first.")
+    ] = 100,
+) -> dict[str, Any]:
+    """Net short positions in Spanish shares, as published by the CNMV.
+
+    Under the EU Short Selling Regulation, a net short position of 0.5% of a
+    company's share capital or more must be published, and again with every
+    change of 0.1%, including the one that takes it below 0.5%. Positions are
+    published the trading day after their date.
+
+    By default, the positions open today (one per holder and company). With
+    history=true, every published change since 2010, newest first: use it to see
+    how a position built up or was closed. Values below 0.5 in the history are
+    the last update of a closed position.
+
+    issuer: ISIN ("ES0125220311"), LEI or part of the company name ("acciona").
+    The file has no Spanish NIF. holder: part of the holder's name ("blackrock").
+    since / until: filter by position date (YYYY-MM-DD).
+    `as_of` is the date of the CNMV file the data comes from.
+    """
+    file = shorts.load()
+    found = shorts.select(
+        file, issuer=issuer, holder=holder, since=since, until=until, current_only=not history
+    )
+    result: dict[str, Any] = {
+        "positions": [_short_as_dict(p) for p in found[:limit]],
+        "found": len(found),
+        "returned": min(len(found), limit),
+        "as_of": file.published_on.isoformat(),
+        "source": SOURCE,
+    }
+    if len(found) > limit:
+        result["note"] = f"Showing the newest {limit} of {len(found)}. Raise `limit` for more."
+    return result
+
+
+def _short_as_dict(p: catalejo.ShortPosition) -> dict[str, Any]:
+    d = dataclasses.asdict(p)
+    d["position_date"] = p.position_date.isoformat()
+    return d
 
 
 def main() -> None:

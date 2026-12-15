@@ -11,8 +11,9 @@ from catalejo.errors import (
     IncompleteResultsWarning,
 )
 from catalejo.filings import filings
-from catalejo.models import Filing, Security
+from catalejo.models import Filing, Security, ShortPosition
 from catalejo.securities import securities
+from catalejo.shorts import short_positions
 
 __all__ = [
     "CNMVParseError",
@@ -21,8 +22,10 @@ __all__ = [
     "IncompleteResultsError",
     "IncompleteResultsWarning",
     "Security",
+    "ShortPosition",
     "document_text",
     "filings",
     "securities",
+    "short_positions",
     "to_frame",
 ]

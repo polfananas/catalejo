@@ -10,7 +10,7 @@ import pytest
 from catalejo import cli
 from catalejo._parse import MADRID
 from catalejo.errors import IncompleteResultsError, IncompleteResultsWarning
-from catalejo.models import Filing, Security
+from catalejo.models import Filing, Security, ShortPosition
 
 FILING = Filing(
     kind="IP",
@@ -132,3 +132,35 @@ def test_strict_fails_on_incomplete_results(
 
     assert calls[0]["strict"] is True
     assert "catalejo: stopped after max_pages=50" in capsys.readouterr().err
+
+
+SHORT = ShortPosition(
+    issuer="ACCIONA, S.A.",
+    isin="ES0125220311",
+    issuer_lei="54930002KP75TLLLNO21",
+    holder="BlackRock Investment Management (UK) Limited",
+    position_date=date(2026, 8, 4),
+    net_short_pct=0.62,
+    is_current=True,
+)
+
+
+def test_shorts_open_positions_by_default(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    seen: list[dict[str, Any]] = []
+
+    def fake(issuer: str | None = None, **kwargs: Any) -> list[ShortPosition]:
+        seen.append({"issuer": issuer, **kwargs})
+        return [SHORT]
+
+    monkeypatch.setattr(cli.catalejo, "short_positions", fake)
+    assert cli.main(["shorts", "acciona"]) == 0
+    assert capsys.readouterr().out.startswith("2026-08-04   0.62%  ACCIONA, S.A.")
+    assert seen[0]["issuer"] == "acciona"
+    assert seen[0]["current_only"] is True
+
+    cli.main(["shorts", "--holder", "aqr", "--history", "--since", "2024", "--format", "json"])
+    assert seen[1]["current_only"] is False
+    assert seen[1]["since"] == date(2024, 1, 1)
+    assert json.loads(capsys.readouterr().out)[0]["position_date"] == "2026-08-04"

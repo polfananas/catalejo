@@ -1,10 +1,10 @@
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 
 import catalejo
 from catalejo._parse import MADRID
-from catalejo.models import Filing, Security
+from catalejo.models import Filing, Security, ShortPosition
 
 pd = pytest.importorskip("pandas")
 
@@ -101,3 +101,19 @@ def test_empty_items_require_model() -> None:
 def test_mixed_dataclasses_are_rejected() -> None:
     with pytest.raises(TypeError, match="only one dataclass type"):
         catalejo.to_frame([make_filing(), make_security()])
+
+
+def test_to_frame_short_positions() -> None:
+    position = ShortPosition(
+        issuer="ACCIONA, S.A.",
+        isin="ES0125220311",
+        issuer_lei="54930002KP75TLLLNO21",
+        holder="BlackRock Investment Management (UK) Limited",
+        position_date=date(2026, 8, 4),
+        net_short_pct=0.62,
+        is_current=True,
+    )
+    df = catalejo.to_frame([position])
+    assert list(df.columns)[:2] == ["issuer", "isin"]
+    assert df.loc[0, "net_short_pct"] == 0.62
+    assert list(catalejo.to_frame([], model=ShortPosition).columns) == list(df.columns)
