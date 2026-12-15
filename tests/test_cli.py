@@ -10,7 +10,14 @@ import pytest
 from catalejo import cli
 from catalejo._parse import MADRID
 from catalejo.errors import IncompleteResultsError, IncompleteResultsWarning
-from catalejo.models import Filing, Security, ShortPosition
+from catalejo.models import (
+    DealingDetails,
+    DealingTransaction,
+    DirectorDealing,
+    Filing,
+    Security,
+    ShortPosition,
+)
 
 FILING = Filing(
     kind="IP",
@@ -164,3 +171,60 @@ def test_shorts_open_positions_by_default(
     assert seen[1]["current_only"] is False
     assert seen[1]["since"] == date(2024, 1, 1)
     assert json.loads(capsys.readouterr().out)[0]["position_date"] == "2026-08-04"
+
+
+DEALING = DirectorDealing(
+    notified_on=date(2026, 12, 15),
+    issuer="EBRO FOODS, S.A.",
+    issuer_nif="A47412333",
+    declarant="CORPORACIÓN ECONÓMICA DELTA, S.A.",
+    reason="Persona Estrechamente Vinculada",
+    registry_number=2026154922,
+    document_url="https://www.cnmv.es/webservices/verdocumento/ver?e=abc",
+)
+DETAILS = DealingDetails(
+    declarant=DEALING.declarant,
+    position="Consejero dominical",
+    is_amendment=False,
+    issuer=DEALING.issuer,
+    issuer_lei="959800NW6DLQT89M3240",
+    transactions=[
+        DealingTransaction(
+            isin="ES0112501012",
+            instrument="Acción",
+            nature="Compra",
+            traded_on=date(2026, 12, 14),
+            venue="XMAD",
+            volume=3015.0,
+            price=17.8,
+            currency="EUR",
+        )
+    ],
+    additional_info=None,
+)
+
+
+def test_dealings_list_and_transactions(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    seen: list[dict[str, Any]] = []
+
+    def fake(**kwargs: Any) -> list[DirectorDealing]:
+        seen.append(kwargs)
+        return [DEALING]
+
+    monkeypatch.setattr(cli.catalejo, "director_dealings", fake)
+    monkeypatch.setattr(cli.catalejo, "dealing_details", lambda d: DETAILS)
+
+    assert cli.main(["dealings", "--issuer", "A47412333", "--since", "2026"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("2026-12-15  EBRO FOODS, S.A.")
+    assert "close to a manager" in out
+    assert seen[0]["issuer"] == "A47412333"
+    assert seen[0]["since"] == date(2026, 1, 1)
+
+    assert cli.main(["dealings", "--transactions", "--format", "csv"]) == 0
+    rows = list(csv.DictReader(io.StringIO(capsys.readouterr().out)))
+    assert rows[0]["nature"] == "Compra"
+    assert rows[0]["traded_on"] == "2026-12-14"
+    assert rows[0]["position"] == "Consejero dominical"

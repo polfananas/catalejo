@@ -6,21 +6,28 @@ import dataclasses
 from collections.abc import Sequence
 from typing import Any
 
-from catalejo.models import Filing, Security, ShortPosition
+from catalejo.models import DealingTransaction, DirectorDealing, Filing, Security, ShortPosition
 
-Model = type[Filing] | type[Security] | type[ShortPosition]
-MODELS: tuple[Model, ...] = (Filing, Security, ShortPosition)
+Item = Filing | Security | ShortPosition | DirectorDealing | DealingTransaction
+Model = (
+    type[Filing]
+    | type[Security]
+    | type[ShortPosition]
+    | type[DirectorDealing]
+    | type[DealingTransaction]
+)
+MODELS: tuple[Model, ...] = (Filing, Security, ShortPosition, DirectorDealing, DealingTransaction)
 
 
 def to_frame(
-    items: Sequence[Filing] | Sequence[Security] | Sequence[ShortPosition],
+    items: Sequence[Item],
     *,
     model: Model | None = None,
 ) -> Any:
-    """Convert filings, securities or short positions into a pandas DataFrame.
+    """Convert filings, securities, short positions or directors' dealings into a DataFrame.
 
     Pandas is an optional dependency. For an empty sequence, pass the model
-    (model=Filing, model=Security or model=ShortPosition) to set the columns.
+    (model=Filing, model=ShortPosition...) to set the columns.
     """
     try:
         import pandas as pd  # type: ignore[import-untyped]
@@ -28,13 +35,13 @@ def to_frame(
         raise ImportError('to_frame() needs pandas: pip install "catalejo[pandas]"') from None
 
     if model is not None and model not in MODELS:
-        raise TypeError("model must be Filing, Security or ShortPosition")
+        raise TypeError(f"model must be one of {[m.__name__ for m in MODELS]}")
 
     if items:
         item_type = type(items[0])
 
         if item_type not in MODELS:
-            raise TypeError("items must contain Filing, Security or ShortPosition instances")
+            raise TypeError(f"items must be catalejo objects: {[m.__name__ for m in MODELS]}")
 
         if any(type(item) is not item_type for item in items):
             raise TypeError("items must contain only one dataclass type")
@@ -45,7 +52,7 @@ def to_frame(
     else:
         if model is None:
             raise ValueError(
-                "model is required for empty items: use model=Filing, Security or ShortPosition"
+                "model is required for empty items: e.g. model=Filing or model=ShortPosition"
             )
         item_type = model
 

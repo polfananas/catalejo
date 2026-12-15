@@ -83,3 +83,68 @@ class ShortPosition:
     are the last update of a position that dropped under the publication threshold."""
     is_current: bool = False
     """True if this is one of the positions open today, as listed by the CNMV."""
+
+
+@dataclass(frozen=True, slots=True)
+class DirectorDealing:
+    """A notification of transactions by a manager of a listed company, or by someone
+    closely associated with one (art. 19 MAR).
+
+    The transactions themselves are in the PDF: see :func:`catalejo.dealing_details`.
+    """
+
+    notified_on: date
+    """When the CNMV registered the notification. The listing shows no time."""
+    issuer: str
+    issuer_nif: str | None
+    declarant: str
+    """Who notified: the manager, or the person or company closely associated with them."""
+    reason: str
+    """As the CNMV writes it: "Persona con Responsabilidad de Dirección" (the manager)
+    or "Persona Estrechamente Vinculada" (a relative, a holding company...)."""
+    registry_number: int
+    document_url: str
+    """Link to the PDF with the transactions."""
+    amends: int | None = None
+    """Registry number of the notification this one corrects, if any."""
+    issuer_nif_raw: str | None = None
+
+    @property
+    def is_closely_associated(self) -> bool:
+        """True if the declarant is closely associated with a manager, not a manager."""
+        return "vinculad" in self.reason.lower() or "associated" in self.reason.lower()
+
+
+@dataclass(frozen=True, slots=True)
+class DealingTransaction:
+    """One line of the transactions table of a :class:`DirectorDealing`."""
+
+    isin: str | None
+    """Code of the instrument as written in the form: nearly always an ISIN."""
+    instrument: str
+    """Nature of the instrument, in Spanish: "Acción", "Derivados", "Otros"..."""
+    nature: str
+    """Nature of the transaction, in Spanish: "Compra", "Venta", "Otros"..."""
+    traded_on: date
+    venue: str
+    """Market identifier code: "XMAD" (Spanish stock exchange), "XOFF" (off venue)..."""
+    volume: float
+    price: float
+    """Unit price. Often 0 for free shares, grants and the like."""
+    currency: str
+
+
+@dataclass(frozen=True, slots=True)
+class DealingDetails:
+    """What the PDF of a :class:`DirectorDealing` says."""
+
+    declarant: str | None
+    position: str | None
+    """Job title of the manager, or how the declarant is related to them. Free text."""
+    is_amendment: bool
+    """True if the form is marked as an amendment of an earlier notification."""
+    issuer: str | None
+    issuer_lei: str | None
+    transactions: list[DealingTransaction]
+    additional_info: str | None
+    """Free text, e.g. "Delivery of shares under the long-term incentive plan"."""

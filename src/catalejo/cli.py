@@ -1,4 +1,4 @@
-"""Command line interface: ``catalejo filings``, ``securities``, ``shorts``, ``text``, ``mcp``."""
+"""The `catalejo` command: filings, securities, shorts, dealings, text and mcp."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from catalejo.errors import (
     IncompleteResultsError,
     IncompleteResultsWarning,
 )
-from catalejo.models import Filing, FilingKind, Security, ShortPosition
+from catalejo.models import DirectorDealing, Filing, FilingKind, Security, ShortPosition
 
 
 def _start(value: str) -> date:
@@ -45,8 +45,11 @@ def _iso(value: str) -> date:
         raise argparse.ArgumentTypeError(f"expected YYYY or YYYY-MM-DD, got {value!r}") from None
 
 
-def _plain(item: Filing | Security | ShortPosition) -> dict[str, Any]:
-    d = dataclasses.asdict(item)
+def _plain(item: Filing | Security | ShortPosition | DirectorDealing) -> dict[str, Any]:
+    return _dates_as_text(dataclasses.asdict(item))
+
+
+def _dates_as_text(d: dict[str, Any]) -> dict[str, Any]:
     return {k: v.isoformat() if isinstance(v, (date, datetime)) else v for k, v in d.items()}
 
 
@@ -77,10 +80,73 @@ def _shorts_table(found: Sequence[ShortPosition]) -> None:
         )
 
 
+def _dealings_table(found: Sequence[DirectorDealing]) -> None:
+    for d in found:
+        who = "close to a manager" if d.is_closely_associated else "manager"
+        print(f"{d.notified_on}  {_cut(d.issuer, 28):<28}  {_cut(d.declarant, 34):<34}  {who}")
+
+
+TRANSACTION_COLUMNS = [
+    "notified_on",
+    "registry_number",
+    "issuer",
+    "declarant",
+    "position",
+    "is_amendment",
+    "isin",
+    "instrument",
+    "nature",
+    "traded_on",
+    "venue",
+    "volume",
+    "price",
+    "currency",
+]
+
+
+def _transaction_rows(found: Sequence[DirectorDealing]) -> list[dict[str, Any]]:
+    """One row per transaction, reading each notification's PDF."""
+    rows = []
+    for d in found:
+        details = catalejo.dealing_details(d)
+        for t in details.transactions:
+            row = {
+                "notified_on": d.notified_on,
+                "registry_number": d.registry_number,
+                "issuer": d.issuer,
+                "declarant": d.declarant,
+                "position": details.position,
+                "is_amendment": details.is_amendment,
+                **dataclasses.asdict(t),
+            }
+            rows.append(_dates_as_text({k: row[k] for k in TRANSACTION_COLUMNS}))
+    return rows
+
+
+def _transactions_table(rows: Sequence[dict[str, Any]]) -> None:
+    for r in rows:
+        print(
+            f"{r['traded_on']}  {r['nature']:<6}  {r['volume']:>13,.0f} x {r['price']:>9.2f} "
+            f"{r['currency']}  {_cut(r['issuer'], 26):<26}  {_cut(r['declarant'], 30)}"
+        )
+
+
+def _emit_rows(rows: list[dict[str, Any]], fmt: str) -> None:
+    if fmt == "json":
+        json.dump(rows, sys.stdout, ensure_ascii=False, indent=2)
+        print()
+    elif fmt == "csv":
+        writer = csv.DictWriter(sys.stdout, fieldnames=TRANSACTION_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+    else:
+        _transactions_table(rows)
+
+
 def _emit(
     items: Sequence[Any],
     fmt: str,
-    cls: type[Filing] | type[Security] | type[ShortPosition],
+    cls: type[Filing] | type[Security] | type[ShortPosition] | type[DirectorDealing],
     table: Callable[[Sequence[Any]], None],
 ) -> None:
     if fmt == "json":
@@ -135,6 +201,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--until", type=_end, help="YYYY or YYYY-MM-DD (position date)")
     p.add_argument("--limit", type=int, help="only the N newest")
     p.add_argument("--format", choices=["table", "csv", "json"], default="table")
+
+    p = sub.add_parser("dealings", help="transactions by managers and people close to them")
+    p.add_argument("--issuer", help="NIF or LEI (fast) or part of the company name")
+    p.add_argument("--declarant", help="part of the name of whoever notified")
+    p.add_argument("--days", type=int, default=7, help="last N days (default: 7)")
+    p.add_argument("--since", type=_start, help="YYYY or YYYY-MM-DD, instead of --days")
+    p.add_argument("--until", type=_end, help="YYYY or YYYY-MM-DD")
+    p.add_argument("--limit", type=int, help="only the N newest notifications")
+    p.add_argument(
+        "--transactions",
+        action="store_true",
+        help="read each notification's PDF and list its transactions (needs catalejo[pdf])",
+    )
+    p.add_argument("--format", choices=["table", "csv", "json"], default="table")
+    p.add_argument(
+        "--strict", action="store_true", help="fail instead of warning if results are incomplete"
+    )
 
     p = sub.add_parser("text", help="text of a filed document (needs catalejo[pdf])")
     p.add_argument("url", help="the document_url of a filing")
@@ -207,6 +290,19 @@ def _run(args: argparse.Namespace) -> None:
             current_only=not args.history,
         )
         _emit(positions[: args.limit], args.format, ShortPosition, _shorts_table)
+    elif args.command == "dealings":
+        dealings = catalejo.director_dealings(
+            days=args.days,
+            issuer=args.issuer,
+            declarant=args.declarant,
+            since=args.since,
+            until=args.until,
+            strict=args.strict,
+        )[: args.limit]
+        if args.transactions:
+            _emit_rows(_transaction_rows(dealings), args.format)
+        else:
+            _emit(dealings, args.format, DirectorDealing, _dealings_table)
     else:
         print(catalejo.document_text(args.url))
 

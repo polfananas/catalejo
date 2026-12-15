@@ -113,3 +113,57 @@ def test_short_positions_tool(monkeypatch: pytest.MonkeyPatch) -> None:
     assert history["returned"] == 5
     assert history["found"] > 5
     assert "newest 5" in history["note"]
+
+
+def test_director_dealings_tool(monkeypatch: pytest.MonkeyPatch) -> None:
+    from catalejo.models import DealingDetails, DealingTransaction, DirectorDealing
+
+    dealing = DirectorDealing(
+        notified_on=date(2026, 12, 15),
+        issuer="EBRO FOODS, S.A.",
+        issuer_nif="A47412333",
+        declarant="CORPORACIÓN ECONÓMICA DELTA, S.A.",
+        reason="Persona Estrechamente Vinculada",
+        registry_number=2026154922,
+        document_url="https://www.cnmv.es/webservices/verdocumento/ver?e=abc",
+    )
+    details = DealingDetails(
+        declarant=dealing.declarant,
+        position="Consejero",
+        is_amendment=False,
+        issuer=dealing.issuer,
+        issuer_lei=None,
+        transactions=[
+            DealingTransaction(
+                "ES0112501012", "Acción", "Compra", date(2026, 12, 14), "XMAD", 3015.0, 17.8, "EUR"
+            )
+        ],
+        additional_info=None,
+    )
+    calls: list[dict[str, Any]] = []
+
+    def fake_dealings(**kwargs: Any) -> list[DirectorDealing]:
+        calls.append(kwargs)
+        return [dealing, dealing]
+
+    def flaky_details(d: DirectorDealing) -> DealingDetails:
+        if len(calls) > 1:
+            raise catalejo.CNMVParseError("can't read transactions table 1")
+        return details
+
+    monkeypatch.setattr(mcp_server.catalejo, "director_dealings", fake_dealings)
+    monkeypatch.setattr(mcp_server.catalejo, "dealing_details", flaky_details)
+
+    plain = mcp_server.director_dealings(issuer="A47412333", limit=1)
+    assert plain["found"] == 2 and plain["returned"] == 1
+    assert "transactions" not in plain["dealings"][0]
+    assert plain["dealings"][0]["notified_on"] == "2026-12-15"
+
+    with_pdf = mcp_server.director_dealings(issuer="A47412333", transactions=True)
+    assert "transactions_error" in with_pdf["dealings"][0]  # one bad PDF doesn't sink the call
+    json.dumps(with_pdf)
+
+    calls.clear()
+    ok = mcp_server.director_dealings(transactions=True, limit=1)
+    assert ok["dealings"][0]["transactions"][0]["traded_on"] == "2026-12-14"
+    json.dumps(ok)

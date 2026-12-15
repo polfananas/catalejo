@@ -3,6 +3,7 @@
 __version__ = "0.2.0"
 
 from catalejo.dataframe import to_frame
+from catalejo.dealings import dealing_details, director_dealings
 from catalejo.documents import document_text
 from catalejo.errors import (
     CNMVParseError,
@@ -11,18 +12,30 @@ from catalejo.errors import (
     IncompleteResultsWarning,
 )
 from catalejo.filings import filings
-from catalejo.models import Filing, Security, ShortPosition
+from catalejo.models import (
+    DealingDetails,
+    DealingTransaction,
+    DirectorDealing,
+    Filing,
+    Security,
+    ShortPosition,
+)
 from catalejo.securities import securities
 from catalejo.shorts import short_positions
 
 __all__ = [
     "CNMVParseError",
     "CNMVRequestError",
+    "DealingDetails",
+    "DealingTransaction",
+    "DirectorDealing",
     "Filing",
     "IncompleteResultsError",
     "IncompleteResultsWarning",
     "Security",
     "ShortPosition",
+    "dealing_details",
+    "director_dealings",
     "document_text",
     "filings",
     "securities",
