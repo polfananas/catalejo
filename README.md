@@ -105,6 +105,22 @@ $ catalejo shorts solaria          # file of 14 Dec 2026
 
 Each `ShortPosition` has `issuer`, `isin`, `issuer_lei`, `holder`, `position_date`, `net_short_pct` and `is_current`. Search by ISIN, LEI or name: the file has no NIF. catalejo cleans up the file on the way: it repeats some rows up to four times, writes some ISINs in lower case and keeps dates as padded text.
 
+**Directors' dealings.** Directors, senior managers and the people and companies close to them have to notify every trade in their company's shares (art. 19 MAR). The CNMV lists the notifications since May 2018, each with a PDF form; catalejo reads the form too: instrument, buy or sell, date, venue, volume and price.
+
+```python
+dealings = catalejo.director_dealings(since=date(2026, 1, 1), issuer="A47412333")  # NIF or LEI: fast
+details = catalejo.dealing_details(dealings[0])   # needs catalejo[pdf]
+details.transactions   # [DealingTransaction(isin='ES0112501012', nature='Compra', volume=3015.0, price=17.8, ...)]
+```
+
+```
+$ catalejo dealings --issuer A47412333 --since 2026-12-15 --until 2026-12-15 --transactions
+2026-12-14  Compra          3,015 x     17.80 EUR  EBRO FOODS, S.A.            CORPORACIÓN ECONÓMICA DELTA, …
+2026-12-14  Compra            985 x     17.98 EUR  EBRO FOODS, S.A.            CORPORACIÓN ECONÓMICA DELTA, …
+```
+
+Each `DirectorDealing` has `notified_on`, `issuer`, `issuer_nif`, `declarant`, `reason` (a manager, or someone closely associated with one), `registry_number`, `document_url` and `amends` (the notification it corrects, if any). If a table in the PDF can't be read in full, `dealing_details()` raises instead of returning a partial list: it checks the rows against the total the form declares.
+
 ## Pandas DataFrames
 
 Install the optional pandas dependency:
@@ -113,7 +129,7 @@ Install the optional pandas dependency:
 pip install "catalejo[pandas]"
 ```
 
-Convert filings, securities or short positions into DataFrames:
+Convert filings, securities, short positions or directors' dealings into DataFrames:
 
 ```python
 import catalejo
@@ -139,6 +155,7 @@ catalejo filings --issuer A48265169 --since 2020 --kind IP --format csv > bbva.c
 catalejo securities A64907306 --shares
 catalejo shorts solaria                               # net short positions open today
 catalejo shorts --holder citadel --history --since 2026
+catalejo dealings --issuer A47412333 --since 2026 --transactions --format csv
 catalejo text "<document_url of a filing>"            # needs catalejo[pdf]
 ```
 
@@ -146,7 +163,7 @@ catalejo text "<document_url of a filing>"            # needs catalejo[pdf]
 
 ## Use it from Claude (MCP)
 
-catalejo ships an MCP server with three tools, `latest_filings`, `issuer_filings` and `short_positions`, so you can ask things like *"What price-sensitive news has Cellnex published since 2023? Group it by topic."* or *"Who is short Solaria, and how have those positions moved this year?"* Filing results come with `found`, `returned` and `complete`, so the agent knows when a search was cut short.
+catalejo ships an MCP server with four tools, `latest_filings`, `issuer_filings`, `short_positions` and `director_dealings`, so you can ask things like *"What price-sensitive news has Cellnex published since 2023? Group it by topic."*, *"Who is short Solaria, and how have those positions moved this year?"* or *"Have Inditex's directors bought or sold shares this year?"* Filing results come with `found`, `returned` and `complete`, so the agent knows when a search was cut short.
 
 **Claude Desktop:** add this to `claude_desktop_config.json` (Settings → Developer → Edit Config) and restart the app:
 
@@ -203,7 +220,7 @@ catalejo talks only to `cnmv.es`, sends an identifiable User-Agent, makes **at m
 - [x] ISINs per issuer, text of filed PDFs
 - [x] MCP server
 - [x] Command line
-- [ ] Directors' and managers' share dealings (art. 19 MAR)
+- [x] Directors' and managers' share dealings (art. 19 MAR)
 - [x] Net short positions
 - [ ] Takeover bids (OPAs): status, price, spread
 - [ ] Fund portfolios

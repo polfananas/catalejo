@@ -1,4 +1,4 @@
-"""HTML parsing for CNMV result listings (IP and OIR share the same markup)."""
+"""HTML parsing for CNMV result listings (IP, OIR and directors' dealings share the markup)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from selectolax.lexbor import LexborNode as Node
 
-from catalejo.models import Filing, FilingKind, Security
+from catalejo.models import DirectorDealing, Filing, FilingKind, Security
 
 MADRID = ZoneInfo("Europe/Madrid")
 
@@ -184,3 +184,78 @@ def _es_date(text: str | None) -> date | None:
         return datetime.strptime(text, "%d/%m/%Y").date()
     except ValueError as e:
         raise CNMVParseError(f"bad date {text!r}") from e
+
+
+# Directors' dealings: same list markup as IP/OIR, a date without time, and a
+# different "no data" notice. An entry that corrects an earlier one has a second
+# line, "Notificación que rectifica a nº de registro: 2026090109": the registry
+# number must come from the "Número de registro" line only.
+_NO_DEALINGS = "[id$=wucNoHayDatos_divAviso]"
+_DEALING_REGISTRY = re.compile(r"^(?:número de registro|register number)\s*:\s*(\d+)$", re.I)
+_AMENDS = re.compile(r"rectifi\w*.*?(\d+)\s*$", re.IGNORECASE)
+
+
+@dataclass(frozen=True, slots=True)
+class DealingsPage:
+    dealings: list[DirectorDealing]
+    page: int
+    total_pages: int
+
+    @property
+    def is_last(self) -> bool:
+        return self.page >= self.total_pages
+
+
+def parse_dealings_page(html: str) -> DealingsPage:
+    tree = HTMLParser(html)
+    entries = tree.css("#listaElementosPrimernivel > li")
+    if not entries:
+        if tree.css_first(_NO_DEALINGS) is not None:
+            return DealingsPage(dealings=[], page=1, total_pages=1)
+        if tree.css_first("#listaElementosPrimernivel") is not None:
+            # Past the last page the CNMV answers 200 with an empty list ("Página 10 de 4").
+            page, total = _parse_page_info(tree)
+            if page > total:
+                return DealingsPage(dealings=[], page=page, total_pages=total)
+        raise CNMVParseError(
+            "no notifications and no 'no data' notice on the page: the CNMV page may have changed"
+        )
+    dealings = [_parse_dealing(node) for node in entries]
+    page, total = _parse_page_info(tree)
+    return DealingsPage(dealings=dealings, page=page, total_pages=total)
+
+
+def _parse_dealing(node: Node) -> DirectorDealing:
+    issuer_link = _required(node, "a[id$=hlTituloCabecera]")
+    doc_link = _required(node, "a[id$=subtituloRegistroEnlace]")
+    registry: int | None = None
+    amends: int | None = None
+    for li in node.css("li.resumen"):
+        text = " ".join(li.text().split())
+        if match := _AMENDS.search(text):
+            amends = int(match.group(1))
+        elif match := _DEALING_REGISTRY.search(text):
+            registry = int(match.group(1))
+    if registry is None:
+        raise CNMVParseError(f"no registry number in entry: {node.text(strip=True)[:120]!r}")
+    notified_on = _es_date(_text(node, "li.fecha-no-icon"))
+    if notified_on is None:
+        raise CNMVParseError(f"no date in entry: {node.text(strip=True)[:120]!r}")
+
+    raw_nif = _nif_from_href(issuer_link.attributes.get("href") or "")
+    return DirectorDealing(
+        notified_on=notified_on,
+        issuer=issuer_link.text(strip=True),
+        issuer_nif=normalize_nif(raw_nif) if raw_nif else None,
+        declarant=_after_label(_text(node, "span[id$=descripcionSubtituloCabecera]")),
+        reason=_after_label(doc_link.text(strip=True)),
+        registry_number=registry,
+        document_url=(doc_link.attributes.get("href") or "").strip(),
+        amends=amends,
+        issuer_nif_raw=raw_nif,
+    )
+
+
+def _after_label(text: str) -> str:
+    """ "Declarante: ENRIQUE AYALA MARTINEZ" -> "ENRIQUE AYALA MARTINEZ" """
+    return text.split(":", 1)[1].strip() if ":" in text else text.strip()

@@ -4,7 +4,7 @@ import pytest
 
 import catalejo
 from catalejo._parse import MADRID
-from catalejo.models import Filing, Security, ShortPosition
+from catalejo.models import DirectorDealing, Filing, Security, ShortPosition
 
 pd = pytest.importorskip("pandas")
 
@@ -117,3 +117,19 @@ def test_to_frame_short_positions() -> None:
     assert list(df.columns)[:2] == ["issuer", "isin"]
     assert df.loc[0, "net_short_pct"] == 0.62
     assert list(catalejo.to_frame([], model=ShortPosition).columns) == list(df.columns)
+
+
+def test_to_frame_director_dealings() -> None:
+    dealing = DirectorDealing(
+        notified_on=date(2026, 12, 15),
+        issuer="EBRO FOODS, S.A.",
+        issuer_nif="A47412333",
+        declarant="CORPORACIÓN ECONÓMICA DELTA, S.A.",
+        reason="Persona Estrechamente Vinculada",
+        registry_number=2026154922,
+        document_url="https://www.cnmv.es/webservices/verdocumento/ver?e=abc",
+        amends=2026090109,
+    )
+    df = catalejo.to_frame([dealing])
+    assert df.loc[0, "amends"] == 2026090109
+    assert list(catalejo.to_frame([], model=DirectorDealing).columns) == list(df.columns)

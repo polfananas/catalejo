@@ -1,4 +1,4 @@
-"""MCP server exposing CNMV filings and short positions to AI agents."""
+"""MCP server exposing CNMV filings, short positions and directors' dealings to AI agents."""
 
 from __future__ import annotations
 
@@ -145,6 +145,82 @@ def _short_as_dict(p: catalejo.ShortPosition) -> dict[str, Any]:
     d = dataclasses.asdict(p)
     d["position_date"] = p.position_date.isoformat()
     return d
+
+
+@mcp.tool()
+def director_dealings(
+    issuer: str | None = None,
+    declarant: str | None = None,
+    days: Annotated[int, Field(ge=1, le=366)] = 30,
+    since: date | None = None,
+    until: date | None = None,
+    transactions: bool = False,
+    limit: Annotated[
+        int, Field(ge=1, le=200, description="Max notifications returned, newest first.")
+    ] = 50,
+) -> dict[str, Any]:
+    """Transactions by managers of Spanish listed companies (directors, senior managers)
+    and by people closely associated with them (art. 19 MAR), newest first.
+
+    issuer: NIF ("A47412333") or LEI is best: the CNMV filters by them, so years of
+    history come back fast. Part of the company name also works but scans every
+    notification in the window, so keep `days` small. declarant: part of the name
+    of whoever notified. since / until: date range (YYYY-MM-DD); overrides `days`.
+    Notifications exist from May 2018.
+
+    By default you get the notifications (who, which company, when). With
+    transactions=true each one also gets its transactions, read from its PDF:
+    instrument, nature ("Compra" = buy, "Venta" = sell, "Otros" = other, e.g. shares
+    delivered as pay), date, venue (XMAD = Spanish exchange, XOFF = off venue),
+    volume, unit price, currency, plus the declarant's job title and any free-text
+    note. That's one download per notification, so only the first 20 get them.
+    """
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", catalejo.IncompleteResultsWarning)
+        found = catalejo.director_dealings(
+            days=days, issuer=issuer, declarant=declarant, since=since, until=until
+        )
+    complete = not any(issubclass(w.category, catalejo.IncompleteResultsWarning) for w in caught)
+
+    items = []
+    for i, d in enumerate(found[:limit]):
+        item = dataclasses.asdict(d)
+        item["notified_on"] = d.notified_on.isoformat()
+        if transactions and i < MAX_PDFS:
+            item.update(_dealing_details(d))
+        items.append(item)
+    result: dict[str, Any] = {
+        "dealings": items,
+        "found": len(found),
+        "returned": len(items),
+        "complete": complete,
+        "source": SOURCE,
+    }
+    if not complete:
+        result["note"] = (
+            "The CNMV search hit catalejo's page limit, so older notifications in this window "
+            "are missing. Use a shorter window, or search by NIF or LEI."
+        )
+    elif len(found) > limit:
+        result["note"] = f"Showing the newest {limit} of {len(found)}. Raise `limit` for more."
+    elif transactions and len(items) > MAX_PDFS:
+        result["note"] = f"Only the newest {MAX_PDFS} notifications include their transactions."
+    return result
+
+
+MAX_PDFS = 20
+
+
+def _dealing_details(d: catalejo.DirectorDealing) -> dict[str, Any]:
+    """The PDF's contents for one notification, or why they couldn't be read."""
+    try:
+        details = catalejo.dealing_details(d)
+    except (catalejo.CNMVParseError, catalejo.CNMVRequestError, ValueError, ImportError) as e:
+        return {"transactions_error": str(e)}
+    out = dataclasses.asdict(details)
+    for t in out["transactions"]:
+        t["traded_on"] = t["traded_on"].isoformat()
+    return out
 
 
 def main() -> None:

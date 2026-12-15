@@ -26,3 +26,18 @@ Note: `page` in the URL is zero-based (`page=7` is "Página 8 de 8").
 `make_short_positions_xls.py`: ACCIONA and ROVI rows, plus a few rows whose ISIN is in
 lower case. Cells are copied as they are, so it keeps the file's quirks (padded text,
 dates as text, repeated rows).
+
+## Directors' dealings
+
+Captured on 2026-12-15, trimmed like the IP/OIR pages (`section#maincontent`, a few entries):
+
+| File | Source |
+|---|---|
+| `directivos_page1.html` | `/portal/Consultas/Directivos-Resultado?lang=es&fechad=08/12/2026&fechah=15/12/2026` (entries 1, 2 and 8; the 8th corrects an earlier notification) |
+| `directivos_page4_last.html` | same, `&page=3` ("Página 4 de 4", 2 entries) |
+| `directivos_no_results.html` | `...?lang=es&fechad=01/01/2017&fechah=31/01/2017` (before May 2018: "no data") |
+| `directivos_amendment.pdf` | ACS, notified 19/08/2026: an amendment, one purchase |
+| `directivos_two_tables.pdf` | Nyesa, notified 03/03/2026: two tables, sales and a purchase |
+| `directivos_other_pln.pdf` | AmRest, notified 30/10/2018: "Otros", off venue, in PLN, with a note |
+
+The PDFs are as the CNMV serves them (padded with zero bytes after `%%EOF`).

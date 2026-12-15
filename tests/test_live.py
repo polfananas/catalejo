@@ -73,3 +73,20 @@ def test_short_positions() -> None:
     history = catalejo.short_positions()
     assert len(history) > 10_000, "the history since 2010 looks truncated"
     assert min(p.position_date for p in history) < date(2011, 1, 1)
+
+
+def test_director_dealings() -> None:
+    dealings = catalejo.director_dealings(days=14)
+    assert dealings, "no directors' dealings in 14 days: the listing may have changed"
+    assert all(d.registry_number > 0 and d.declarant for d in dealings)
+    by_nif = catalejo.director_dealings(issuer=BBVA, since=date.today() - timedelta(days=365))
+    assert by_nif and all(d.issuer_nif == BBVA for d in by_nif)
+
+
+def test_dealing_details() -> None:
+    pytest.importorskip("pypdf")
+    dealings = catalejo.director_dealings(days=14)[:5]
+    assert dealings
+    for d in dealings:
+        details = catalejo.dealing_details(d)
+        assert details.transactions, f"no transactions read from {d.document_url}"
