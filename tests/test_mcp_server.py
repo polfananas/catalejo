@@ -93,3 +93,23 @@ def test_out_of_range_input_is_rejected_before_any_request(
     monkeypatch.setattr(mcp_server.catalejo, "filings", lambda **kw: pytest.fail("no request"))
     with pytest.raises(Exception, match="less than or equal to 14"):
         asyncio.run(mcp_server.mcp.call_tool("latest_filings", {"days": 90}))
+
+
+def test_short_positions_tool(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pathlib import Path
+
+    from catalejo import shorts
+
+    fixture = (Path(__file__).parent / "fixtures" / "short_positions.xls").read_bytes()
+    monkeypatch.setattr(shorts, "load", lambda: shorts.parse_short_positions(fixture))
+
+    open_now = mcp_server.short_positions(issuer="acciona")
+    assert open_now["as_of"] == "2026-12-14"
+    assert open_now["found"] == 1
+    assert open_now["positions"][0]["position_date"] == "2026-08-04"
+    json.dumps(open_now)  # must not raise
+
+    history = mcp_server.short_positions(issuer="acciona", history=True, limit=5)
+    assert history["returned"] == 5
+    assert history["found"] > 5
+    assert "newest 5" in history["note"]

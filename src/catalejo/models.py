@@ -59,3 +59,27 @@ class Security:
     @property
     def is_share(self) -> bool:
         return (self.cfi or "").startswith("ES")
+
+
+@dataclass(frozen=True, slots=True)
+class ShortPosition:
+    """A net short position in a company's shares, as published by the CNMV.
+
+    Under the EU Short Selling Regulation, anyone holding a net short position of
+    0.5% of a company's share capital or more must publish it, and again with
+    every change of 0.1%, including the one that takes it below 0.5%.
+    """
+
+    issuer: str
+    isin: str
+    """ISIN of the shares. Upper-cased: the CNMV's file has some in lower case."""
+    issuer_lei: str
+    holder: str
+    """Who holds the position: usually a fund manager, e.g. "AQR Capital Management, LLC"."""
+    position_date: date
+    """The date of the position. It is published the next trading day."""
+    net_short_pct: float
+    """Net short position as % of the issued share capital. Values below 0.5 (and 0)
+    are the last update of a position that dropped under the publication threshold."""
+    is_current: bool = False
+    """True if this is one of the positions open today, as listed by the CNMV."""

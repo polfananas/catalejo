@@ -87,6 +87,24 @@ print(catalejo.document_text(f))     # needs catalejo[pdf]
 [Security(isin='ES0105066007', fisn='CLNX/AC 0.25', cfi='ESVUFB', ...)]
 ```
 
+**Net short positions.** Under the EU Short Selling Regulation, anyone short 0.5% of a company's capital or more has to publish it, and again with every change of 0.1%. The CNMV keeps them all in one Excel file, updated every working day: the positions open today and every change since 2010.
+
+```python
+catalejo.short_positions("solaria", current_only=True)            # who is short Solaria today
+catalejo.short_positions(holder="citadel", since=date(2026, 1, 1))  # one holder's moves this year
+```
+
+```
+$ catalejo shorts solaria          # file of 14 Dec 2026
+2026-12-11   1.44%  SOLARIA ENERGIA Y MEDIOAMBI…  AHL PARTNERS LLP
+2026-12-11   1.05%  SOLARIA ENERGIA Y MEDIOAMBI…  MARCHANT MC LTD
+2026-12-09   0.51%  SOLARIA ENERGIA Y MEDIOAMBI…  Connor, Clark & Lunn Investment Management …
+2026-12-07   1.30%  SOLARIA ENERGIA Y MEDIOAMBI…  Capital Fund Management SA
+...
+```
+
+Each `ShortPosition` has `issuer`, `isin`, `issuer_lei`, `holder`, `position_date`, `net_short_pct` and `is_current`. Search by ISIN, LEI or name: the file has no NIF. catalejo cleans up the file on the way: it repeats some rows up to four times, writes some ISINs in lower case and keeps dates as padded text.
+
 ## Pandas DataFrames
 
 Install the optional pandas dependency:
@@ -95,13 +113,14 @@ Install the optional pandas dependency:
 pip install "catalejo[pandas]"
 ```
 
-Convert filings or securities into DataFrames:
+Convert filings, securities or short positions into DataFrames:
 
 ```python
 import catalejo
 
 filings_df = catalejo.to_frame(catalejo.filings(days=30, kind="IP"))
 securities_df = catalejo.to_frame(catalejo.securities("A64907306"))
+shorts_df = catalejo.to_frame(catalejo.short_positions())   # every change since 2010
 ```
 
 For empty results, specify the dataclass to preserve its columns:
@@ -118,6 +137,8 @@ Timezone-aware filing timestamps are preserved.
 catalejo filings --days 3 --kind IP                   # latest price-sensitive announcements
 catalejo filings --issuer A48265169 --since 2020 --kind IP --format csv > bbva.csv
 catalejo securities A64907306 --shares
+catalejo shorts solaria                               # net short positions open today
+catalejo shorts --holder citadel --history --since 2026
 catalejo text "<document_url of a filing>"            # needs catalejo[pdf]
 ```
 
@@ -125,7 +146,7 @@ catalejo text "<document_url of a filing>"            # needs catalejo[pdf]
 
 ## Use it from Claude (MCP)
 
-catalejo ships an MCP server with two tools, `latest_filings` and `issuer_filings`, so you can ask things like *"What price-sensitive news has Cellnex published since 2023? Group it by topic."* Results come with `found`, `returned` and `complete`, so the agent knows when a search was cut short.
+catalejo ships an MCP server with three tools, `latest_filings`, `issuer_filings` and `short_positions`, so you can ask things like *"What price-sensitive news has Cellnex published since 2023? Group it by topic."* or *"Who is short Solaria, and how have those positions moved this year?"* Filing results come with `found`, `returned` and `complete`, so the agent knows when a search was cut short.
 
 **Claude Desktop:** add this to `claude_desktop_config.json` (Settings → Developer → Edit Config) and restart the app:
 
@@ -183,7 +204,7 @@ catalejo talks only to `cnmv.es`, sends an identifiable User-Agent, makes **at m
 - [x] MCP server
 - [x] Command line
 - [ ] Directors' and managers' share dealings (art. 19 MAR)
-- [ ] Net short positions
+- [x] Net short positions
 - [ ] Takeover bids (OPAs): status, price, spread
 - [ ] Fund portfolios
 

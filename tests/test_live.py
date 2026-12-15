@@ -63,3 +63,13 @@ def test_document_text() -> None:
     assert filings
     texts = [catalejo.document_text(f) for f in filings]
     assert any(len(t) > 100 for t in texts), "no text in the latest IP documents"
+
+
+def test_short_positions() -> None:
+    open_now = catalejo.short_positions(current_only=True)
+    assert open_now, "no open short positions: the CNMV file may have changed"
+    assert all(p.net_short_pct >= 0.5 and p.is_current for p in open_now)
+    assert all(len(p.isin) == 12 and p.isin == p.isin.upper() for p in open_now)
+    history = catalejo.short_positions()
+    assert len(history) > 10_000, "the history since 2010 looks truncated"
+    assert min(p.position_date for p in history) < date(2011, 1, 1)

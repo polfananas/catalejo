@@ -1,4 +1,4 @@
-"""Command line interface: ``catalejo filings``, ``securities``, ``text`` and ``mcp``."""
+"""Command line interface: ``catalejo filings``, ``securities``, ``shorts``, ``text``, ``mcp``."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from catalejo.errors import (
     IncompleteResultsError,
     IncompleteResultsWarning,
 )
-from catalejo.models import Filing, FilingKind, Security
+from catalejo.models import Filing, FilingKind, Security, ShortPosition
 
 
 def _start(value: str) -> date:
@@ -45,7 +45,7 @@ def _iso(value: str) -> date:
         raise argparse.ArgumentTypeError(f"expected YYYY or YYYY-MM-DD, got {value!r}") from None
 
 
-def _plain(item: Filing | Security) -> dict[str, Any]:
+def _plain(item: Filing | Security | ShortPosition) -> dict[str, Any]:
     d = dataclasses.asdict(item)
     return {k: v.isoformat() if isinstance(v, (date, datetime)) else v for k, v in d.items()}
 
@@ -69,10 +69,18 @@ def _securities_table(found: Sequence[Security]) -> None:
         )
 
 
+def _shorts_table(found: Sequence[ShortPosition]) -> None:
+    for p in found:
+        print(
+            f"{p.position_date}  {p.net_short_pct:5.2f}%  {_cut(p.issuer, 28):<28}  "
+            f"{_cut(p.holder, 44)}"
+        )
+
+
 def _emit(
     items: Sequence[Any],
     fmt: str,
-    cls: type[Filing] | type[Security],
+    cls: type[Filing] | type[Security] | type[ShortPosition],
     table: Callable[[Sequence[Any]], None],
 ) -> None:
     if fmt == "json":
@@ -114,6 +122,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--strict", action="store_true", help="fail instead of warning if results are incomplete"
     )
+
+    p = sub.add_parser("shorts", help="net short positions (0.5%% of the capital or more)")
+    p.add_argument("issuer", nargs="?", help="ISIN, LEI or part of the company name")
+    p.add_argument("--holder", help="part of the holder's name, e.g. blackrock")
+    p.add_argument(
+        "--history",
+        action="store_true",
+        help="every published change since 2010, not just the positions open today",
+    )
+    p.add_argument("--since", type=_start, help="YYYY or YYYY-MM-DD (position date)")
+    p.add_argument("--until", type=_end, help="YYYY or YYYY-MM-DD (position date)")
+    p.add_argument("--limit", type=int, help="only the N newest")
+    p.add_argument("--format", choices=["table", "csv", "json"], default="table")
 
     p = sub.add_parser("text", help="text of a filed document (needs catalejo[pdf])")
     p.add_argument("url", help="the document_url of a filing")
@@ -177,6 +198,15 @@ def _run(args: argparse.Namespace) -> None:
         if args.shares:
             secs = [s for s in secs if s.is_share]
         _emit(secs, args.format, Security, _securities_table)
+    elif args.command == "shorts":
+        positions = catalejo.short_positions(
+            args.issuer,
+            holder=args.holder,
+            since=args.since,
+            until=args.until,
+            current_only=not args.history,
+        )
+        _emit(positions[: args.limit], args.format, ShortPosition, _shorts_table)
     else:
         print(catalejo.document_text(args.url))
 
