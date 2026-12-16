@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-16)
 
 - `catalejo.director_dealings()`: notifications of trades by directors, senior managers and people closely associated with them (art. 19 MAR), since May 2018. Filter by NIF or LEI (done by the CNMV), company name, declarant and dates. `catalejo.dealing_details()` reads each notification's PDF: the transactions (instrument, buy or sell, date, venue, volume, price), the declarant's job title, whether it's an amendment and any free-text note; it fails instead of returning a partial table. Also as `catalejo dealings [--transactions]` in the CLI, a `director_dealings` MCP tool and in `to_frame()`. The `mcp` extra now includes `pypdf` (#5).
 - `catalejo.short_positions()`: net short positions in Spanish shares (0.5% of the capital or more), open today or every change since 2010, from the CNMV's daily file. Filter by ISIN, LEI, company or holder name and position date. Duplicate rows, lower-case ISINs and padded dates in the file are cleaned up. Also as `catalejo shorts` in the CLI, a `short_positions` MCP tool and in `to_frame()`. New dependency: `xlrd`, to read the CNMV's `.xls` (#4).

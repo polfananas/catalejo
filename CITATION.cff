@@ -13,8 +13,8 @@ authors:
 repository-code: "https://github.com/polfananas/catalejo"
 url: "https://pypi.org/project/catalejo/"
 license: MIT
-version: 0.2.0
-date-released: "2026-11-28"
+version: 0.3.0
+date-released: "2026-12-16"
 keywords:
   - cnmv
   - spain
