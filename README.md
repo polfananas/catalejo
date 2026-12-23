@@ -225,6 +225,10 @@ catalejo talks only to `cnmv.es`, sends an identifiable User-Agent, makes **at m
 - [ ] Takeover bids (OPAs): status, price, spread
 - [ ] Fund portfolios
 
+## See also
+
+- [cnmv-cli](https://github.com/JaviChulvi/cnmv-cli) — Agent-first CLI for discovering and downloading CNMV annual filings and comparing consolidated XHTML reports across periods.
+
 ## Contributing
 
 Fixes and new CNMV sources are welcome. See [CONTRIBUTING.md](https://github.com/polfananas/catalejo/blob/main/CONTRIBUTING.md) and the issues labelled [`good first issue`](https://github.com/polfananas/catalejo/labels/good%20first%20issue).
